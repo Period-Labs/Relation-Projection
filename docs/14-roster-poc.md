@@ -1,32 +1,35 @@
 # Excel/CSV名簿PoCの設計
 
 ## 目的
-Relation-Projectionの中心仮説(docs/01)を、最小限の具体的なケースで検証する。単なるフォーマット変換ではないことを確認するため、比較は値だけでなく多数の観点で行う。実装(コード)は本フェーズのスコープ外であり、机上または最小限の手作業による検証を想定する(docs/16)。
+Relation-Projectionの中心仮説(docs/01)を、最小限の具体的なケースで検証する。**このPoCはプロジェクトの目的そのものではなく、H1〜H4を反証可能な形で検証するための、最初の実験である。** 単なるフォーマット変換ではないことを確認するため、比較は値だけでなく多数の観点で行う。実装(コード)は本フェーズのスコープ外であり、机上または最小限の手作業による検証を想定する(docs/16)。
 
 ## パイプライン(docs/02, docs/12の適用)
 ```
-Excel/CSV名簿 ─(ingest)─▶ Source Record群 ─▶ Observation群 ─▶ Interpretation群 ─▶ Relation群 ─(Resolution)─▶ ─(project)─▶ Excel/CSV名簿
+Excel/CSV名簿 ─(ingest)─▶ Source Record群 ─▶ Observation群 ─▶ Interpretation群 ─▶ Relation群 ─(Resolution)─▶ Resolution結果 ─(project)─▶ Excel/CSV名簿
 ```
+この矢印の流れは、docs/02で述べた認識・記録の順序であり、存在の順序ではない。名簿というSource Recordから始めているのは、このPoCがそこから手をつけざるを得ない具体的な実験だからであり、Relationが名簿(Source Record)より後に生まれる、という主張ではない。
 
 ## 往復比較の評価基準
-| 観点 | 確認内容 | 関連する可逆性レベル(docs/07) |
+可逆性レベルの名称はdocs/07の8レベル(byte-level, syntax-level, structural-level, value-level, identity-level, contextual-level, semantic-level, operational-level)に統一する。「provenance」はこの8レベルには含まれない、docs/03のProjection構成要素であり、関連する概念として併記する。
+
+| 観点 | 確認内容 | 関連する可逆性レベル(docs/07)・関連概念 |
 |---|---|---|
-| シート構造 | シート数・シート名が保たれるか | contextual |
-| ヘッダー | 列名の表記が保たれるか(表記ゆれの正規化有無を含む) | syntax / value |
-| 行数・列数 | 増減がないか | structural |
-| 行順・列順 | 並びが保たれるか、意図的に変更されたか | structural(docs/99決定6) |
-| セル値 | 値そのものが一致するか | value |
-| データ型 | 数値/文字列/日付等の型が保たれるか(先頭ゼロの消失等) | structural / value |
-| 空欄・NULL相当値 | 空文字列/NULL相当/未入力/列自体の欠如が区別されるか | value |
-| 重複 | 同一内容の行の件数が保たれるか | structural / identity |
-| 書式・表記揺れ | 表記ゆれが正規化されたか、元のまま保持されたか | syntax / value |
-| 元のセル位置 | ある値がどのシート・行・列に由来するかを追跡できるか | contextual(provenance, docs/03) |
-| Relationへの変換時に追加された解釈 | Interpretationとして明示的に記録され、Source Recordと区別されているか(docs/12) | provenance |
+| シート構造 | シート数・シート名が保たれるか | contextual-level |
+| ヘッダー | 列名の表記が保たれるか(表記ゆれの正規化有無を含む) | syntax-level / value-level |
+| 行数・列数 | 増減がないか | structural-level |
+| 行順・列順 | 並びが保たれるか、意図的に変更されたか | structural-level(docs/99決定6) |
+| セル値 | 値そのものが一致するか | value-level |
+| データ型 | 数値/文字列/日付等の型が保たれるか(先頭ゼロの消失等) | structural-level / value-level |
+| 空欄・NULL相当値 | 空文字列/NULL相当/未入力/列自体の欠如が区別されるか | value-level |
+| 重複 | 同一内容の行の件数が保たれるか | structural-level / identity-level |
+| 書式・表記揺れ | 表記ゆれが正規化されたか、元のまま保持されたか | syntax-level / value-level |
+| 元のセル位置 | ある値がどのシート・行・列に由来するかを追跡できるか | contextual-level(+ provenance, docs/03) |
+| Relationへの変換時に追加された解釈 | Interpretationとして明示的に記録され、Source Recordと区別されているか(docs/12) | identity-level(+ provenance, docs/03) |
 | Projection時に失われた情報 | docs/07の損失記録モデルに従って記録されているか | 全レベル |
-| 同姓同名の識別 | 同じ表記の名前を持つ別人が、誤って1人に統合されていないか | identity |
-| 識別の根拠 | なぜこの行とあの行を同一人物と判断したか(Resolutionの根拠)が追跡できるか | identity / provenance |
-| 文脈 | ファイル名・シート名・注記等が保たれるか | contextual |
-| 意味 | 人が読んで、往復前後で同じことを言っていると感じられるか | semantic |
+| 同姓同名の識別 | 同じ表記の名前を持つ別人が、誤って1人に統合されていないか | identity-level |
+| 識別の根拠 | なぜこの行とあの行を同一人物と判断したか(Resolutionの根拠)が追跡できるか | identity-level(+ provenance, docs/03) |
+| 文脈 | ファイル名・シート名・注記等が保たれるか | contextual-level |
+| 意味 | 人が読んで、往復前後で同じことを言っていると感じられるか | semantic-level |
 
 ## PoCで暫定的に採用する範囲(スコープ)
 最小のPoCでは、次に限定する。
@@ -55,3 +58,6 @@ Excel/CSV名簿 ─(ingest)─▶ Source Record群 ─▶ Observation群 ─▶ 
 - 行同士の関係が不明(例: 「上司」列が別の行の氏名を指しているが、対応が本当に一意か不明)
 
 これらはdocs/16(未決事項)、docs/10(今後必要になりそうなモデル)に接続する。PoCの初期スコープをあえて狭くしているのは、まず最小のケースでパイプライン(docs/02)と可逆性の8レベル(docs/07)が破綻なく機能するかを確認し、その後に拡張ケースを段階的に足していくためである。
+
+## このPoCの後に検証すべきこと
+名簿PoCが成立しても、それはH1〜H4が「名簿という一つの表現において」反証されなかったことを示すに過ぎない。中心仮説は「あらゆる表現」を対象にしているため(H1)、次の段階として、表構造を持たない表現(文書中の自由記述、画面のUI構成、イベントログ、組織図など)でも同じパイプラインと評価基準が機能するかを検証する必要がある(docs/16「次に検証すべき実験」参照)。名簿PoCの成功を仮説全体の証明と混同しないこと。
