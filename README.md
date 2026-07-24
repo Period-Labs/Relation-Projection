@@ -81,7 +81,10 @@ H1〜H4を採用すると、次の帰結が生まれる。Relationそのもの�
 17. [PoC実装ノート(名簿CSV往復)](docs/17-poc-implementation.md)
 18. [Relationのネットワーク的なProjection(紹介・接触の実装検証)](docs/18-relation-network-projection.md)
 19. [Canonical Relation設計原則(Grand Rule)](docs/19-canonical-relation-design-principles.md)
-20. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
+20. [3ロール以上のRelation(n項Relation)の設計検討](docs/20-n-ary-relation-design.md)
+21. [人間関係を起点にしたRelation設計の再検討](docs/21-human-relation-first-design.md)
+22. [「出来事の保存」から「Relationの保存」への再検討](docs/22-relation-over-event-reconsideration.md)
+23. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
 
 ## 10. 最初のPoC実装(実行例)
 Excel/CSV名簿の往復変換(CSV → Relation表現 → CSV)を検証する、最小のPoC実装が `relproj/` にあります(Python標準ライブラリのみ、追加インストール不要)。**このPoCは、5節で述べた「最初の検証対象」の実装であり、プロジェクトの目的そのものではありません。** 詳細はdocs/17を参照してください。
