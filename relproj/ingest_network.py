@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 from .model import (
     ColumnDef,
@@ -32,18 +32,28 @@ def csv_to_row_relations(
     relation_kind: str,
     role_columns: Dict[str, str],
     directed: bool = True,
+    source_label_columns: Optional[Set[str]] = None,
     document_name: Optional[str] = None,
     sheet: str = "Sheet1",
 ) -> RowRelationDocument:
     """`role_columns` maps CSV column name -> role name for the columns
     that identify a participant (e.g. {"referrer": "referrer",
-    "referred": "referred"}). Every other column becomes a plain
-    descriptive attribute of the relation - no column name is ever given
-    special treatment beyond "is it in role_columns or not". This
-    function has no knowledge of "referral", "contact", people, or
-    "sphere"; `relation_kind` and `role_columns` are supplied entirely by
-    the caller.
+    "referred": "referred"}). `source_label_columns` names columns whose
+    values are subjective/social/cultural classifications asserted by the
+    source data (e.g. a "relationship" column containing "friend") -
+    these are preserved verbatim but tagged `kind="source_label"` rather
+    than `"attribute"`, so they are never mistaken for an objective,
+    Canonical fact (docs/19 Grand Rule). Every other column becomes a
+    plain descriptive `attribute`.
+
+    No column name is ever given special treatment beyond "is it in
+    role_columns / source_label_columns, or not" - this function has no
+    knowledge of "referral", "contact", "friend", or "sphere"; every
+    label is supplied entirely by the caller. See
+    relproj.canonical_policy for a warning-only safety net that flags
+    attribute values which look subjective but were not declared here.
     """
+    source_label_columns = source_label_columns or set()
     path = Path(path)
     document_name = document_name or path.name
 
@@ -68,8 +78,15 @@ def csv_to_row_relations(
                 presence = Presence.MISSING
 
             role_name = role_columns.get(col_name)
-            kind = "role" if role_name is not None else "attribute"
-            field_name = role_name if role_name is not None else col_name
+            if role_name is not None:
+                kind = "role"
+                field_name = role_name
+            elif col_name in source_label_columns:
+                kind = "source_label"
+                field_name = col_name
+            else:
+                kind = "attribute"
+                field_name = col_name
 
             fields.append(
                 RelationField(

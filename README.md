@@ -53,6 +53,7 @@ H1〜H4を採用すると、次の帰結が生まれる。Relationそのもの�
 - **Entity(実体)を、最初から自明な「モノ」として置かない。** 名前やIDのような、人が実体のキーとして扱いがちなものも、固定的なEntityの証というより、ある関係の中で成立する表現ではないか、という仮説から出発する(docs/05)。
 - **RDF、Property Graph、ERモデル、Relational Model、Knowledge Graph、Event Sourcing、EAV、Hypergraph、Category Theory、Relational Ontology、Process Philosophyなど既存の理論へ、この発想を安易に押し込めない。** 比較は行うが、還元はしない(docs/04)。
 - **「あらゆる表現はRelationのProjectionとして説明できる」という考えを、反証可能な仮説として扱う。** 実務的なストレステストはdocs/08、存在論的・論理的な問い(無限後退の問題を含む)はdocs/15に記録する。
+- **friend・trusted・VIPのような社会的・心理的分類を、客観的な事実であるかのようにCanonical Relationとして保存しない。** 「異なる観測者が同じ根拠から同じRelationを記録できるか」を保存の基準とする(docs/19)。
 
 ## 7. 射程(どこまで考えるか)
 本プロジェクトが検証しようとしている仮説(H1〜H4)は、名簿という卑近な実務課題から、個人の同一性(「私とは何か」)という哲学的な問いまで、単一の枠組みで貫通しうる射程を持つ(docs/05)。この射程の広さそのものが、Relation/Projectionという捉え方を検討する価値を示していると考えるが、これは結論ではなく、今後の検証を通じて確認していく仮説の一部である。将来的には、名簿だけでなく、文書・画面・イベントログ・組織図など、より幅広い表現形式への適用も検討範囲に含まれる(docs/16)。
@@ -79,7 +80,8 @@ H1〜H4を採用すると、次の帰結が生まれる。Relationそのもの�
 16. [未決事項と次に検証すべき実験](docs/16-open-questions.md)
 17. [PoC実装ノート(名簿CSV往復)](docs/17-poc-implementation.md)
 18. [Relationのネットワーク的なProjection(紹介・接触の実装検証)](docs/18-relation-network-projection.md)
-19. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
+19. [Canonical Relation設計原則(Grand Rule)](docs/19-canonical-relation-design-principles.md)
+20. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
 
 ## 10. 最初のPoC実装(実行例)
 Excel/CSV名簿の往復変換(CSV → Relation表現 → CSV)を検証する、最小のPoC実装が `relproj/` にあります(Python標準ライブラリのみ、追加インストール不要)。**このPoCは、5節で述べた「最初の検証対象」の実装であり、プロジェクトの目的そのものではありません。** 詳細はdocs/17を参照してください。
@@ -99,3 +101,5 @@ python3 -m unittest discover -s tests -t . -v
 ```
 
 このPoCは名簿(属性表)に限定されません。人物を含まない表(在庫・イベント・設備点検・キー値設定)でも同じパイプラインが無改造で動くこと、および名簿を「人物属性の並び」ではなく「人物・組織間のRelationのProjection」として扱えることを、後方互換の拡張(`ingest-network`/`project-network`)で検証しています。詳細はdocs/18を参照してください。
+
+また、friend・trusted等の主観的な分類は、Canonical Relationとしては保存せず、「入力元がそう分類していた」という事実(source_label)としてのみ保持し、Analysis/Projectionとして扱います(docs/19、`--source-label`オプション、`analyze-pair`コマンド)。

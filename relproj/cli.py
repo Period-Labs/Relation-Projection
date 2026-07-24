@@ -10,6 +10,11 @@ import json
 import sys
 from pathlib import Path
 
+from .analysis import co_occurrence_analysis
+from .canonical_policy import (
+    assert_no_canonical_relation_kind_is_subjective,
+    warn_uncategorized_subjective_terms,
+)
 from .compare import compare_csv
 from .ingest import csv_to_relations
 from .ingest_network import csv_to_row_relations
@@ -83,20 +88,29 @@ def _parse_role_specs(specs: List[str]) -> dict:
 
 def cmd_ingest_network(args: argparse.Namespace) -> int:
     role_columns = _parse_role_specs(args.role)
+    source_label_columns = set(args.source_label)
     doc = csv_to_row_relations(
         Path(args.input),
         relation_kind=args.relation_kind,
         role_columns=role_columns,
         directed=args.directed,
+        source_label_columns=source_label_columns,
         document_name=args.document_name,
         sheet=args.sheet,
     )
     _write_json(Path(args.output), doc.to_dict())
     print(
         f"wrote {args.output} ({len(doc.relations)} relations, {len(doc.columns)} columns, "
-        f"roles={sorted(set(role_columns.values()))})",
+        f"roles={sorted(set(role_columns.values()))}, source_labels={sorted(source_label_columns)})",
         file=sys.stderr,
     )
+
+    kind_warnings = assert_no_canonical_relation_kind_is_subjective(doc)
+    for w in kind_warnings:
+        print(f"WARNING: {w}", file=sys.stderr)
+    term_warnings = warn_uncategorized_subjective_terms(doc)
+    for w in term_warnings:
+        print(f"WARNING: {w}", file=sys.stderr)
     return 0
 
 
@@ -127,6 +141,22 @@ def cmd_project_network(args: argparse.Namespace) -> int:
     else:
         raise SystemExit(f"unknown mode: {args.mode}")
 
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    if args.output:
+        _write_json(Path(args.output), result)
+    print(text)
+    return 0
+
+
+def cmd_analyze_pair(args: argparse.Namespace) -> int:
+    docs = []
+    for path in args.relations:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        docs.append(RowRelationDocument.from_dict(data))
+    if not docs:
+        raise SystemExit("analyze-pair には少なくとも1つのRelation JSON(--relations)が必要です")
+
+    result = co_occurrence_analysis(docs, a=args.a, b=args.b)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
         _write_json(Path(args.output), result)
@@ -192,6 +222,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="有向Relationとして記録する(既定: 有向)。--no-directedで無向として記録する",
     )
+    p_ingest_net.add_argument(
+        "--source-label",
+        action="append",
+        default=[],
+        metavar="COLUMN",
+        help=(
+            "入力元による主観的・社会的な分類(friend, colleague等)を保持する列。複数指定可。"
+            "Canonical Relationへは昇格させず、source_labelとして保存する(docs/19)"
+        ),
+    )
     p_ingest_net.add_argument("--document-name", default=None)
     p_ingest_net.add_argument("--sheet", default="Sheet1")
     p_ingest_net.set_defaults(func=cmd_ingest_network)
@@ -212,6 +252,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--by", default=None, help="mode=groupedで使う、グルーピング対象の属性フィールド名(任意の名前を指定可能)"
     )
     p_project_net.set_defaults(func=cmd_project_network)
+
+    p_analyze = sub.add_parser(
+        "analyze-pair",
+        help=(
+            "客観的なRelationのみを根拠に、2者間の関係の分析(Analysis)を出力する。"
+            "friend等のsource_labelは使用せず、結果はCanonical Relationとして保存できない"
+        ),
+    )
+    p_analyze.add_argument(
+        "--relations",
+        action="append",
+        default=[],
+        required=True,
+        metavar="PATH",
+        help="ingest-networkで生成したRelation JSON(複数指定可。例: 紹介データと接触データの両方)",
+    )
+    p_analyze.add_argument("--a", required=True, help="1人目の参加者(生文字列)")
+    p_analyze.add_argument("--b", required=True, help="2人目の参加者(生文字列)")
+    p_analyze.add_argument("-o", "--output", default=None, help="分析結果(JSON)を保存するパス(省略可)")
+    p_analyze.set_defaults(func=cmd_analyze_pair)
 
     return parser
 

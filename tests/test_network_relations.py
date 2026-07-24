@@ -179,6 +179,11 @@ class ReferralChainTests(unittest.TestCase):
 
 
 class ContactNetworkTests(unittest.TestCase):
+    """`relationship` and `sphere` are declared as source_label columns
+    throughout: per the docs/19 Grand Rule, values like "friend" or
+    "colleague" are the source's own subjective classification, not a
+    Canonical fact, so they must never be read via attribute_fields()."""
+
     @classmethod
     def setUpClass(cls):
         cls.path = FIXTURES / "contact_network.csv"
@@ -187,6 +192,7 @@ class ContactNetworkTests(unittest.TestCase):
             relation_kind="contact",
             role_columns={"subject": "subject", "contact": "contact"},
             directed=True,
+            source_label_columns={"relationship", "sphere"},
         )
 
     def test_row_count(self):
@@ -203,8 +209,13 @@ class ContactNetworkTests(unittest.TestCase):
             if next(f.value.raw for f in rel.role_fields() if f.name == "subject") == "山田太郎"
             and next(f.value.raw for f in rel.role_fields() if f.name == "contact") == "鈴木花子"
         ]
-        spheres = {next(f.value.raw for f in rel.attribute_fields() if f.name == "sphere") for rel in matches}
+        spheres = {
+            next(f.value.raw for f in rel.source_label_fields() if f.name == "sphere") for rel in matches
+        }
         self.assertEqual(spheres, {"work", "community"})
+        # "sphere" must never leak into attribute_fields() once declared a source_label
+        for rel in matches:
+            self.assertNotIn("sphere", [f.name for f in rel.attribute_fields()])
 
     def test_same_pair_multiple_relationship_types(self):
         matches = [
@@ -214,7 +225,8 @@ class ContactNetworkTests(unittest.TestCase):
             and next(f.value.raw for f in rel.role_fields() if f.name == "contact") == "鈴木花子"
         ]
         relationships = {
-            next(f.value.raw for f in rel.attribute_fields() if f.name == "relationship") for rel in matches
+            next(f.value.raw for f in rel.source_label_fields() if f.name == "relationship")
+            for rel in matches
         }
         self.assertIn("colleague", relationships)
         self.assertIn("client", relationships)
@@ -226,7 +238,7 @@ class ContactNetworkTests(unittest.TestCase):
             for rel in self.doc.relations
             if next(f.value.raw for f in rel.role_fields() if f.name == "subject") == "山田太郎"
             and next(f.value.raw for f in rel.role_fields() if f.name == "contact") == "鈴木花子"
-            and next(f.value.raw for f in rel.attribute_fields() if f.name == "relationship") == "friend"
+            and next(f.value.raw for f in rel.source_label_fields() if f.name == "relationship") == "friend"
         ]
         self.assertEqual(len(friend_rows), 2)
         sources = {next(f.value.raw for f in rel.attribute_fields() if f.name == "source") for rel in friend_rows}
@@ -264,19 +276,33 @@ class ContactNetworkTests(unittest.TestCase):
         self.assertEqual(len(hub["relations"]), 5)
 
     def test_context_grouped_by_sphere(self):
+        """sphere is declared a source_label here, yet grouping by it still
+        works - context_grouped_projection deliberately searches role-less
+        fields regardless of kind, since viewing/grouping by a
+        source-asserted label is a legitimate Projection (docs/19)."""
         grouped = context_grouped_projection(self.doc, group_by_field="sphere")
         self.assertEqual(
             {k: len(v) for k, v in grouped["groups"].items()},
             {"work": 3, "family": 1, "community": 3, "supplier": 1},
         )
+        self.assertTrue(all(item["matched_field_kind"] == "source_label" for v in grouped["groups"].values() for item in v))
 
     def test_context_grouped_by_arbitrary_other_field(self):
-        """Grouping must work for any attribute field name, not just
-        'sphere' - proving 'sphere' has no special status in the code."""
+        """Grouping must work for any field name, not just 'sphere' -
+        proving 'sphere' has no special status in the code."""
         grouped = context_grouped_projection(self.doc, group_by_field="relationship")
         groups = {k: len(v) for k, v in grouped["groups"].items()}
         self.assertEqual(groups["friend"], 3)
         self.assertEqual(groups["client"], 2)
+
+    def test_context_grouped_by_objective_attribute_reports_attribute_kind(self):
+        """Grouping by a plain, objective attribute (not a source_label)
+        must report matched_field_kind="attribute", so callers can tell
+        the two cases apart."""
+        grouped = context_grouped_projection(self.doc, group_by_field="source")
+        for items in grouped["groups"].values():
+            for item in items:
+                self.assertEqual(item["matched_field_kind"], "attribute")
 
     def test_mermaid_reports_loss_notes(self):
         text, notes = mermaid_flowchart(self.doc)

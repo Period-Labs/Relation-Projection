@@ -2,6 +2,8 @@
 
 本ドキュメントは、名簿PoC(docs/14, docs/17)の実装が、意図せず「人物属性CSV専用の変換器」になっていないかを検証した結果と、その過程で追加した拡張(docs/99決定18)を記録する。
 
+> **更新**: `contact_network.csv`の`relationship`/`sphere`列にはfriend/colleague/family等の主観的な分類が含まれる。これらをCanonical Relationとして保存しないための設計原則(Grand Rule)をdocs/19にまとめた。本ドキュメントのCLI例は、`--source-label`を用いてこれらの列を明示的に宣言する形に更新している。
+
 ## 検証の目的
 現行のPoCが、次のような暗黙の前提に依存していないかを確認する。
 
@@ -72,7 +74,7 @@ Hub / Chain / Network
 
 ## Fixture
 - `tests/fixtures/referral_chain.csv`: 連鎖(山田太郎→鈴木花子→佐藤次郎)、分岐(山田太郎→鈴木花子・高橋一郎)、合流(鈴木花子・高橋一郎→佐藤次郎)、循環(佐藤次郎→山田太郎)、空欄の起点(2件)、同一ペアの複数回紹介(日付・文脈違い)、表記が同じでも同一人物と確定できないケース(田中太郎が2つの文脈から紹介される)を含む。
-- `tests/fixtures/contact_network.csv`: 複数sphere(山田太郎-鈴木花子がwork/community両方)、複数relationship種別(colleague/client/friend)、strength空欄、last_contact_at不明、組織がcontactになるケース(顧客A株式会社、株式会社ABC商事)、1つのcontactが複数のsubjectに接続(鈴木花子が山田太郎・高橋一郎双方のcontact)、同一事実に対する複数source(LinkedIn/名刺交換)を含む。
+- `tests/fixtures/contact_network.csv`: 複数sphere(山田太郎-鈴木花子がwork/community両方)、複数relationship種別(colleague/client/friend)、strength空欄、last_contact_at不明、組織がcontactになるケース(顧客A株式会社、株式会社ABC商事)、1つのcontactが複数のsubjectに接続(鈴木花子が山田太郎・高橋一郎双方のcontact)、同一事実に対する複数source(LinkedIn/名刺交換)を含む。**`sphere`・`relationship`列にはfriend/colleague/family等の主観的分類が含まれるため、ingest時にsource_labelとして宣言する(docs/19)。**
 
 ## CLI使用例
 ```bash
@@ -85,9 +87,10 @@ python3 -m relproj project-network /tmp/referral.json --mode edges
 python3 -m relproj project-network /tmp/referral.json --mode mermaid
 python3 -m relproj project-network /tmp/referral.json --mode mermaid --center 鈴木花子
 
-# 接触ネットワークCSV -> Relation表現(JSON)
+# 接触ネットワークCSV -> Relation表現(JSON)(relationship/sphereはsource_labelとして宣言する。docs/19)
 python3 -m relproj ingest-network tests/fixtures/contact_network.csv -o /tmp/contact.json \
-    --relation-kind contact --role subject=subject --role contact=contact
+    --relation-kind contact --role subject=subject --role contact=contact \
+    --source-label relationship --source-label sphere
 
 # 中心を変えたhub-centered projection、任意の軸でのgrouped projection
 python3 -m relproj project-network /tmp/contact.json --mode hub --center 鈴木花子

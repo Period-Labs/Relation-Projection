@@ -58,8 +58,9 @@ def edge_list_projection(doc: RowRelationDocument) -> Dict[str, Any]:
     edges = []
     notes = [
         "ノードキーはロール値の生文字列であり、同一文字列を同一実体とみなす同一性解決は行っていない。",
-        "attributesの値はraw文字列のみを含み、presence(空欄/欠損の区別)は含まない。区別が必要な場合はRelation JSON本体を参照すること。",
+        "attributes/source_labelsの値はraw文字列のみを含み、presence(空欄/欠損の区別)は含まない。区別が必要な場合はRelation JSON本体を参照すること。",
         "source/provenance(元のCSVの行・列位置)はこの出力に含まれない。",
+        "source_labelsは、入力元(source)がそのように分類していたという事実の保存であり、Canonical Relationではない(docs/19)。edgeの実体(relation_kind)の判断根拠として使わないこと。",
     ]
     skipped = 0
     for rel in doc.relations:
@@ -76,6 +77,7 @@ def edge_list_projection(doc: RowRelationDocument) -> Dict[str, Any]:
                 "from": {"role": a.name, "value": a.value.raw, "presence": a.value.presence.value},
                 "to": {"role": b.name, "value": b.value.raw, "presence": b.value.presence.value},
                 "attributes": {f.name: f.value.raw for f in rel.attribute_fields()},
+                "source_labels": {f.name: f.value.raw for f in rel.source_label_fields()},
             }
         )
     if skipped:
@@ -107,8 +109,9 @@ def mermaid_flowchart(
     report = edge_list_projection(doc)
     notes = list(report["notes"])
     notes.append(
-        "Mermaidのedgeラベルにはrelation_kindのみを表示する。属性(introduced_at等)は"
-        "edge_listまたはRelation JSON側で確認すること。"
+        "Mermaidのedgeラベルにはrelation_kindのみを表示する。属性・source_label"
+        "(introduced_at, relationship等)はedge_listまたはRelation JSON側で確認すること。"
+        "source_label(friend等)がedgeラベルとして描画されることはない(docs/19)。"
     )
     notes.append(
         "ロールがempty/missing(起点、参加者不明)の行は、edgeとしては描画されず、"
@@ -178,6 +181,7 @@ def hub_centered_projection(doc: RowRelationDocument, *, center: str) -> Dict[st
                 "directed": rel.directed,
                 "roles": {f.name: f.value.raw for f in roles},
                 "attributes": {f.name: f.value.raw for f in rel.attribute_fields()},
+                "source_labels": {f.name: f.value.raw for f in rel.source_label_fields()},
             }
         )
     return {
@@ -187,25 +191,47 @@ def hub_centered_projection(doc: RowRelationDocument, *, center: str) -> Dict[st
             "centerはロールの種類を問わず、値が一致するかどうかだけで判定する"
             "(例: referrerでもreferredでも、subjectでもcontactでも)。",
             "同じ文字列を同じ対象とみなしており、実世界の同一性を確認したものではない。",
+            "source_labelsは入力元による分類の保存であり、Canonical Relationではない(docs/19)。",
         ],
     }
 
 
 def context_grouped_projection(doc: RowRelationDocument, *, group_by_field: str) -> Dict[str, Any]:
-    """Groups relations by any attribute field name - "sphere",
-    "referral_type", "status", or any other name at all. No field name is
-    privileged; this is plain grouping by an arbitrary classification
-    axis (docs/16). Relations missing that attribute (absent, empty, or
-    not present as an attribute at all) are grouped under "(none)"."""
+    """Groups relations by any attribute OR source_label field name -
+    "sphere", "relationship", "referral_type", "status", or any other
+    name at all. No field name is privileged; this is plain grouping by
+    an arbitrary classification axis (docs/16). Grouping by a
+    source_label (e.g. "relationship") is a legitimate *view* of what
+    the source claimed (docs/19 explicitly allows deriving views like
+    this) - it does not promote that label to a Canonical Relation, and
+    each group entry reports `matched_field_kind` so callers can see
+    whether the axis was objective or source-asserted. Relations missing
+    that field (absent, empty, or not present at all) are grouped under
+    "(none)"."""
     groups: Dict[str, List[Dict[str, Any]]] = {}
     for rel in doc.relations:
-        attr = next((f for f in rel.attribute_fields() if f.name == group_by_field), None)
-        key = attr.value.raw if (attr is not None and attr.value.presence == Presence.PRESENT) else "(none)"
+        field_match = next(
+            (f for f in rel.fields if f.kind != "role" and f.name == group_by_field), None
+        )
+        if field_match is not None and field_match.value.presence == Presence.PRESENT:
+            key = field_match.value.raw
+            matched_kind = field_match.kind
+        else:
+            key = "(none)"
+            matched_kind = None
         groups.setdefault(key, []).append(
             {
                 "relation_id": rel.relation_id,
                 "relation_kind": rel.relation_kind,
                 "roles": {f.name: f.value.raw for f in rel.role_fields()},
+                "matched_field_kind": matched_kind,
             }
         )
-    return {"group_by": group_by_field, "groups": groups}
+    return {
+        "group_by": group_by_field,
+        "groups": groups,
+        "notes": [
+            "group_byがsource_label(例: relationship)に一致する場合、そのグルーピングは"
+            "入力元の分類に基づくビューであり、Canonical Relationではない(docs/19)。"
+        ],
+    }

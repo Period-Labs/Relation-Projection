@@ -234,13 +234,22 @@ FORMAT_VERSION = "relation-projection.poc.v1"
 
 @dataclass
 class RelationField:
-    """One column's value within a row-scoped n-ary Relation: either a
-    `role` (a named participant, e.g. "referrer") or a descriptive
-    `attribute` (e.g. "introduced_at"). Which columns are roles is decided
-    by the caller at ingest time (docs/18) - no column name (e.g.
-    "sphere") is ever treated as a privileged concept in code."""
+    """One column's value within a row-scoped n-ary Relation:
 
-    kind: str  # "role" | "attribute"
+    - `role`: a named participant (e.g. "referrer").
+    - `attribute`: a descriptive, objectively-recordable fact about the
+      relation (e.g. "introduced_at").
+    - `source_label`: a subjective/social/cultural classification the
+      *source data* asserted (e.g. a "relationship" column containing
+      "friend"). This is preserved verbatim as "the source labeled it
+      this way" - it is never promoted to a Canonical Relation or
+      relation_kind (docs/19 Grand Rule).
+
+    Which columns get which kind is decided by the caller at ingest time
+    (docs/18, docs/19) - no column name (e.g. "sphere") is ever treated
+    as a privileged concept in code."""
+
+    kind: str  # "role" | "attribute" | "source_label"
     name: str
     value: CellValue
     source: SourceLocator
@@ -275,6 +284,13 @@ class RowRelation:
     with identical role values are never merged into one relation, and
     two relations that mention the same string are not asserted to be
     about the same real-world referent.
+
+    Per the docs/19 Grand Rule, `relation_kind` must describe an
+    objectively recordable act (e.g. "referral", "contact_recorded"),
+    never a subjective/social classification (e.g. "friend"). Such
+    classifications, when present in source data, belong in a
+    `source_label` field (see RelationField), not in `relation_kind` or
+    in a plain `attribute` field.
     """
 
     relation_id: str
@@ -288,6 +304,9 @@ class RowRelation:
 
     def attribute_fields(self) -> List[RelationField]:
         return [f for f in self.fields if f.kind == "attribute"]
+
+    def source_label_fields(self) -> List[RelationField]:
+        return [f for f in self.fields if f.kind == "source_label"]
 
     def to_dict(self) -> Dict[str, Any]:
         return {

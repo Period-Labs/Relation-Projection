@@ -101,3 +101,4 @@ python3 -m unittest discover -s tests -t . -v
 - **表記の一致だけでは対象の同一性を確定できないケースの実世界の同一性(例: 同姓同名が同一人物か、同名商品が同一在庫か)は判定しない。** Resolutionを実装していないため、そもそも判定の対象にしていない。
 - Excel形式(.xlsx)そのものの読み書きは未実装。ただし `source.sheet` フィールド・列/行の構造化・単一セル=単一Relationという設計は、複数シートやセル書式(将来的な型情報)への拡張を妨げない構成にしてある。
 - 1行が1つの記録(属性の集まり)ではなく、1行そのものが複数の役割を持つ参加者間の関係(例: 紹介、接触)を表すCSVは、本セクションで説明した`CellRelation`モデルでは自然に表現できない。この拡張はdocs/18(Relation Network Projection)を参照。
+- `semantics.py`(named_as, used_email, member_of, identified_as)はいずれも観測可能な行為・記録を指すラベルであり、friend等の主観的分類は含まれない。主観的分類の扱いはdocs/19(Canonical Relation設計原則)を参照。
