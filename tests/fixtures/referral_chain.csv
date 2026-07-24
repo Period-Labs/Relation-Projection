@@ -1,0 +1,11 @@
+referrer,referred,introduced_at,context,referral_type,status
+,山田太郎,,起点,,active
+山田太郎,鈴木花子,2026-01-10,勉強会,professional,active
+山田太郎,高橋一郎,2026-01-12,勉強会,professional,active
+鈴木花子,佐藤次郎,2026-02-01,飲み会,personal,active
+高橋一郎,佐藤次郎,2026-02-03,勉強会,professional,pending
+山田太郎,鈴木花子,2026-03-01,別件の紹介,professional,active
+佐藤次郎,山田太郎,2026-04-01,同窓会,personal,active
+鈴木花子,田中太郎,2026-02-15,取引先紹介,business,active
+高橋一郎,田中太郎,2026-02-20,別の取引先紹介,business,active
+,伊藤三郎,,起点,,active

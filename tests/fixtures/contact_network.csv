@@ -1,0 +1,9 @@
+subject,contact,sphere,relationship,strength,last_contact_at,context,source
+山田太郎,鈴木花子,work,colleague,strong,2026-06-01,同じ部署,社内名簿
+山田太郎,鈴木花子,work,client,medium,2026-05-15,商談,営業記録
+山田太郎,田中花子,family,sibling,strong,,家族,本人申告
+山田太郎,顧客A株式会社,work,client,,2026-04-01,取引先,営業記録
+高橋一郎,鈴木花子,community,friend,medium,2026-03-01,同窓会,本人申告
+山田太郎,鈴木花子,community,friend,strong,2026-02-01,大学時代の友人,LinkedIn
+山田太郎,鈴木花子,community,friend,strong,2026-02-01,大学時代の友人,名刺交換
+高橋一郎,株式会社ABC商事,supplier,vendor,weak,,取引開始,契約書

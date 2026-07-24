@@ -77,4 +77,25 @@ H1〜H4を採用すると、次の帰結が生まれる。Relationそのもの�
 14. [Excel/CSV名簿PoCの設計](docs/14-roster-poc.md)
 15. [反証ケース(存在論的・論理的な問い)](docs/15-falsification-cases.md)
 16. [未決事項と次に検証すべき実験](docs/16-open-questions.md)
-17. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
+17. [PoC実装ノート(名簿CSV往復)](docs/17-poc-implementation.md)
+18. [Relationのネットワーク的なProjection(紹介・接触の実装検証)](docs/18-relation-network-projection.md)
+19. [設計判断ログ(複数案比較)](docs/99-decision-log.md)
+
+## 10. 最初のPoC実装(実行例)
+Excel/CSV名簿の往復変換(CSV → Relation表現 → CSV)を検証する、最小のPoC実装が `relproj/` にあります(Python標準ライブラリのみ、追加インストール不要)。**このPoCは、5節で述べた「最初の検証対象」の実装であり、プロジェクトの目的そのものではありません。** 詳細はdocs/17を参照してください。
+
+```bash
+# CSV -> Relation表現(JSON)
+python3 -m relproj ingest tests/fixtures/01_simple.csv -o /tmp/relations.json
+
+# Relation表現(JSON) -> CSV
+python3 -m relproj project /tmp/relations.json -o /tmp/regenerated.csv
+
+# 往復変換を一括実行し、比較レポート(可逆性レベルごとの判定)も出力
+python3 -m relproj roundtrip tests/fixtures/01_simple.csv -o /tmp/regenerated.csv --report /tmp/report.json
+
+# テスト実行
+python3 -m unittest discover -s tests -t . -v
+```
+
+このPoCは名簿(属性表)に限定されません。人物を含まない表(在庫・イベント・設備点検・キー値設定)でも同じパイプラインが無改造で動くこと、および名簿を「人物属性の並び」ではなく「人物・組織間のRelationのProjection」として扱えることを、後方互換の拡張(`ingest-network`/`project-network`)で検証しています。詳細はdocs/18を参照してください。

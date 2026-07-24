@@ -1,0 +1,5 @@
+key,value,scope,updated_by
+timeout,30,network,admin
+timeout,60,batch,admin
+retries,,network,
+debug_mode,true,global

@@ -1,0 +1,4 @@
+name,email,department,employee_id,notes
+"山田,太郎",taro@example.com,営業部,A-001,"1行目
+2行目"
+鈴木花子,hanako@example.com,開発部,A-002,"彼は""リーダー""です"
