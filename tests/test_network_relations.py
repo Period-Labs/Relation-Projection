@@ -50,7 +50,9 @@ class DomainAgnosticIngestTests(unittest.TestCase):
         doc = csv_to_row_relations(
             csv_path,
             relation_kind="assembled_with",
+            canonical_basis="each row is a physical assembly record scanned at production time",
             role_columns={"from_part": "upstream", "to_part": "downstream"},
+            attribute_columns={"note"},
             directed=True,
         )
         self.assertEqual(len(doc.relations), 1)
@@ -74,7 +76,12 @@ class ReferralChainTests(unittest.TestCase):
         cls.doc = csv_to_row_relations(
             cls.path,
             relation_kind="referral",
+            canonical_basis=(
+                "each row is a recorded introduction event (who introduced whom, when, "
+                "in what context) - any observer reading the same row reaches the same record"
+            ),
             role_columns={"referrer": "referrer", "referred": "referred"},
+            attribute_columns={"introduced_at", "context", "referral_type", "status"},
             directed=True,
         )
 
@@ -179,10 +186,12 @@ class ReferralChainTests(unittest.TestCase):
 
 
 class ContactNetworkTests(unittest.TestCase):
-    """`relationship` and `sphere` are declared as source_label columns
-    throughout: per the docs/19 Grand Rule, values like "friend" or
-    "colleague" are the source's own subjective classification, not a
-    Canonical fact, so they must never be read via attribute_fields()."""
+    """`relationship` and `sphere` are left out of attribute_columns, so
+    they fall to the default source_label bucket: per the docs/19 Grand
+    Rule, a column only becomes Canonical `attribute` by explicit,
+    positive opt-in (never by default, never by escaping a blacklist), so
+    values like "friend" or "colleague" must never be read via
+    attribute_fields()."""
 
     @classmethod
     def setUpClass(cls):
@@ -190,7 +199,13 @@ class ContactNetworkTests(unittest.TestCase):
         cls.doc = csv_to_row_relations(
             cls.path,
             relation_kind="contact",
+            canonical_basis=(
+                "each row is a contact link recorded by an internal system (roster, sales log, "
+                "business card exchange, etc.) - any observer reading the same source reaches "
+                "the same record"
+            ),
             role_columns={"subject": "subject", "contact": "contact"},
+            attribute_columns={"strength", "last_contact_at", "context", "source"},
             directed=True,
             source_label_columns={"relationship", "sphere"},
         )

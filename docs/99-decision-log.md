@@ -416,3 +416,54 @@ friend・trusted・VIPのような社会的・心理的分類を、Canonical Rel
 
 ### 現時点の扱い(未決定として保留)
 これらの値はdocs/19のbanned list(friend, family, colleague, trusted, close, important, VIP, influencer, mentor, enemy)に文字列として一致しないため、現在の実装では`attribute`のまま扱っている。しかし「紹介がpersonalかprofessionalか」という分類自体、"colleague"や"family"と同種の、記録者による解釈を含む可能性がある。この線引きの一般原則は確立していない。docs/16に未決事項として記録する。
+
+---
+
+## 決定23: Canonical性の判定を、blacklist一致ではなくpositive rule(canonical_basis必須化)へ切り替える
+
+### 改定履歴
+決定21(source_labelの実装方式)で「呼び出し側の明示宣言(role_columns/source_label_columns)を主とし、banned listは警告専用の安全網とする」という設計を採用した。しかし、この設計には次の欠陥が残っていた。
+
+- `relation_kind`自体がCanonical(客観的)かどうかを判定する仕組みが、`assert_no_canonical_relation_kind_is_subjective`というblacklist一致チェックのみに依存していた。banned listにない語(例: "beloved", "rival")であれば、何の歯止めもなく`relation_kind`として通ってしまう。
+- 列単位の分類も、「`source_label_columns`に列挙されていない列はすべて`attribute`」という**デフォルトでCanonical扱いになる**設計だったため、banned listにない主観的な語(例: "priority-high", "segment-A"のような、当時は主観的と見なされていなかった分類)が、宣言漏れのままCanonical `attribute`として保存されうる状態だった。
+
+これはいずれも「Grand Ruleは特定語を禁止することではない」というレビュー指摘の通り、blacklistが実質的な主要ロジックになってしまっていた。
+
+### 論点
+Canonical Relationの成立条件を、blacklistとの不一致ではなく、積極的な(positive)根拠に基づいて判定するには、どう実装すべきか。
+
+### 選択肢
+- **案A: banned listを拡充し続け、より網羅的にする。**
+- **案B: `relation_kind`の宣言に、客観的に記録可能である根拠(`canonical_basis`)を必須の引数として要求する。列の分類も、`attribute_columns`への明示的な昇格を要求し、それ以外は(banned listに一致するかどうかに関わらず)すべて`source_label`をデフォルトとする。banned listはlint(助言)としてのみ残す。**
+
+### 比較
+| 観点 | 案A | 案B |
+|---|---|---|
+| 「概念は追加・変化する」という指摘への耐性 | 低い(将来語彙が増えるたびにリストの保守が必要) | 高い(語彙に関わらず、宣言のない列はCanonicalにならない) |
+| 未知の主観概念への耐性 | 低い(リストにない語は素通りする) | 高い(そもそもデフォルトでCanonicalにならないため、blacklistの網羅性に依存しない) |
+| 実装コスト | 低い | 中(呼び出し側に`canonical_basis`と`attribute_columns`の明示を要求するAPI変更が必要) |
+| 既存fixtureの呼び出し側コードへの影響 | なし | あり(referral_chain, contact_networkの各ingest呼び出しに`canonical_basis`・`attribute_columns`の追加が必要) |
+
+### 採用: 案B
+理由: 「Canonical Relationの成立条件はpositive ruleとして定義してください」という要求に直接従う。実装は次の2点。
+
+1. `RowRelationDocument`に`canonical_basis`(必須・空文字不可)を追加し、`csv_to_row_relations`はこれを渡さない限り例外を送出する。これが「客観的に観測・記録・検証可能な関係としてCanonicalに置ける根拠があるか」を判定する実際のゲートであり、blacklistとの一致・不一致ではない。
+2. 列の分類は、`role_columns`に加えて`attribute_columns`(Canonicalとして明示的に昇格する列)を導入し、**それ以外の列はすべて、値の内容に関わらずデフォルトで`source_label`になる**(以前の「`source_label_columns`に列挙されていない列はattribute」という、Canonical側をデフォルトにする設計から反転させた)。
+
+`NON_CANONICAL_LABEL_TERMS`とその利用関数(`lint_relation_kind_for_known_terms`, `lint_attribute_fields_for_known_terms`、旧`assert_no_canonical_relation_kind_is_subjective`/`warn_uncategorized_subjective_terms`から改名)は、削除はせず、**助言的なlintとして残す**(「banned listをlint上の補助的heuristicとして残すことは構わない」という要求に従う)。ただしこれらの関数が`[]`(該当なし)を返すことは、客観性が証明されたことを意味しない、という点をdocstring・docs/19で明記した。
+
+新しいAPIは、既存fixtureのingest呼び出し(テスト・docs/18のCLI例)すべてに`canonical_basis`と`attribute_columns`の追加を要求する、破壊的変更である。PoCのネットワーク表現(`format: "relation-projection.poc.network.v1"`)はまだ確定した一般仕様ではないため、この破壊的変更は許容範囲内と判断した。
+
+---
+
+## 決定24: source_labelを「主観的分類」ではなく「Canonical未昇格の分類全般」として再定義する
+
+### 論点
+`source_label`の定義を、「friendのような主観的・社会的分類」に限定してよいか。
+
+### 選択肢
+- **案A: source_labelは主観的・社会的・心理的分類専用の入れ物とする。**
+- **案B: source_labelは、主観・客観を問わず「入力元(source)が対象に付与した分類・名称・状態等で、Canonical Relationへ昇格していない表現」全般の入れ物とする。**
+
+### 採用: 案B
+理由: 「source_labelを単に主観的なsocial labelと定義しないでください」という指摘に従う。friend・VIPだけでなく、active・enterprise・priority-high・segment-Aのような、一見客観的・実務的に見える分類も、Canonicalとして確立された根拠(`canonical_basis`に基づく`attribute_columns`への昇格)がない限りは、同じ`source_label`という入れ物に置く。ingest時に「これは主観的か客観的か」を判定する必要はなく、判定するのは「Canonicalとして昇格させる根拠があるか」だけである。この再定義により、決定23の「列は明示的にattribute_columns へ昇格しない限りsource_label」という default 設計と、意味的に完全に整合する。

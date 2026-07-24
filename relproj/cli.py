@@ -12,8 +12,8 @@ from pathlib import Path
 
 from .analysis import co_occurrence_analysis
 from .canonical_policy import (
-    assert_no_canonical_relation_kind_is_subjective,
-    warn_uncategorized_subjective_terms,
+    lint_attribute_fields_for_known_terms,
+    lint_relation_kind_for_known_terms,
 )
 from .compare import compare_csv
 from .ingest import csv_to_relations
@@ -88,29 +88,38 @@ def _parse_role_specs(specs: List[str]) -> dict:
 
 def cmd_ingest_network(args: argparse.Namespace) -> int:
     role_columns = _parse_role_specs(args.role)
+    attribute_columns = set(args.attribute)
     source_label_columns = set(args.source_label)
     doc = csv_to_row_relations(
         Path(args.input),
         relation_kind=args.relation_kind,
+        canonical_basis=args.canonical_basis,
         role_columns=role_columns,
+        attribute_columns=attribute_columns,
         directed=args.directed,
         source_label_columns=source_label_columns,
         document_name=args.document_name,
         sheet=args.sheet,
     )
     _write_json(Path(args.output), doc.to_dict())
+    non_role_columns = [c.name for c in doc.columns if c.name not in role_columns]
+    implicit_source_labels = sorted(set(non_role_columns) - attribute_columns)
     print(
         f"wrote {args.output} ({len(doc.relations)} relations, {len(doc.columns)} columns, "
-        f"roles={sorted(set(role_columns.values()))}, source_labels={sorted(source_label_columns)})",
+        f"roles={sorted(set(role_columns.values()))}, attributes={sorted(attribute_columns)}, "
+        f"source_labels(explicit+default)={implicit_source_labels})",
         file=sys.stderr,
     )
 
-    kind_warnings = assert_no_canonical_relation_kind_is_subjective(doc)
-    for w in kind_warnings:
-        print(f"WARNING: {w}", file=sys.stderr)
-    term_warnings = warn_uncategorized_subjective_terms(doc)
-    for w in term_warnings:
-        print(f"WARNING: {w}", file=sys.stderr)
+    # Advisory lint only - this is not the mechanism that decided
+    # canonicity (that was canonical_basis + attribute_columns above).
+    # See relproj.canonical_policy and docs/19.
+    kind_hints = lint_relation_kind_for_known_terms(doc)
+    for w in kind_hints:
+        print(f"LINT: {w}", file=sys.stderr)
+    attribute_hints = lint_attribute_fields_for_known_terms(doc)
+    for w in attribute_hints:
+        print(f"LINT: {w}", file=sys.stderr)
     return 0
 
 
@@ -210,11 +219,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--relation-kind", required=True, help="この行が表すRelationの種類を示すラベル(例: referral, contact)"
     )
     p_ingest_net.add_argument(
+        "--canonical-basis",
+        required=True,
+        metavar="TEXT",
+        help=(
+            "relation_kindが客観的に観測・記録・検証可能である根拠を述べる、必須の説明文。"
+            "これがCanonical性を認める実際のゲートであり、省略時のデフォルトは存在しない(docs/19)"
+        ),
+    )
+    p_ingest_net.add_argument(
         "--role",
         action="append",
         default=[],
         metavar="COLUMN=ROLE",
-        help="役割(参加者)として扱う列。複数指定可。指定しなかった列はすべて属性として扱う",
+        help="役割(参加者)として扱う列。複数指定可。",
+    )
+    p_ingest_net.add_argument(
+        "--attribute",
+        action="append",
+        default=[],
+        metavar="COLUMN",
+        help=(
+            "Canonical Relationの事実として明示的に採用する列。複数指定可。"
+            "roleにもattributeにも指定しなかった列は、既定でsource_label(未昇格の分類)として保存される(docs/19)"
+        ),
     )
     p_ingest_net.add_argument(
         "--directed",
@@ -228,8 +256,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="COLUMN",
         help=(
-            "入力元による主観的・社会的な分類(friend, colleague等)を保持する列。複数指定可。"
-            "Canonical Relationへは昇格させず、source_labelとして保存する(docs/19)"
+            "明示のドキュメント目的のみに使う任意の宣言(省略可)。--attributeと重複しないことの"
+            "整合性チェックに使われるだけで、指定してもしなくても、--attributeに含まれない列は"
+            "いずれにせよsource_labelとして保存される(docs/19)"
         ),
     )
     p_ingest_net.add_argument("--document-name", default=None)
@@ -256,8 +285,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_analyze = sub.add_parser(
         "analyze-pair",
         help=(
-            "客観的なRelationのみを根拠に、2者間の関係の分析(Analysis)を出力する。"
-            "friend等のsource_labelは使用せず、結果はCanonical Relationとして保存できない"
+            "[実験的/参考実装、Canonical modelとは独立] 客観的なRelationのみを根拠に、"
+            "2者間の関係の分析(Analysis)を出力する。friend等のsource_labelは使用せず、"
+            "結果はCanonical Relationとして保存できない。名簿PoCの中心機能ではない(docs/19)"
         ),
     )
     p_analyze.add_argument(

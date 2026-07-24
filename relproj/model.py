@@ -237,17 +237,27 @@ class RelationField:
     """One column's value within a row-scoped n-ary Relation:
 
     - `role`: a named participant (e.g. "referrer").
-    - `attribute`: a descriptive, objectively-recordable fact about the
-      relation (e.g. "introduced_at").
-    - `source_label`: a subjective/social/cultural classification the
-      *source data* asserted (e.g. a "relationship" column containing
-      "friend"). This is preserved verbatim as "the source labeled it
-      this way" - it is never promoted to a Canonical Relation or
-      relation_kind (docs/19 Grand Rule).
+    - `attribute`: a fact the caller has positively opted into treating
+      as Canonical for this relation_kind (e.g. "introduced_at"). A
+      column only becomes `attribute` by explicit inclusion in
+      `attribute_columns` at ingest time (relproj.ingest_network) - there
+      is no default route into this kind.
+    - `source_label`: whatever classification, name, or status the
+      *source data* asserted for this field, which has NOT been promoted
+      to Canonical. This is the default for every column that is not a
+      role and was not explicitly opted into `attribute_columns` - e.g.
+      "friend", "VIP", "active", "enterprise", "priority-high",
+      "segment-A" are all equally valid source_label values. Whether the
+      underlying classification is subjective or objective-sounding is
+      NOT decided at ingest time; what matters is only whether it has
+      been positively established as Canonical (docs/19 Grand Rule). A
+      source_label is preserved verbatim as "the source said this" and
+      is never promoted to a Canonical Relation or relation_kind.
 
     Which columns get which kind is decided by the caller at ingest time
     (docs/18, docs/19) - no column name (e.g. "sphere") is ever treated
-    as a privileged concept in code."""
+    as a privileged concept in code, and no value-content blacklist
+    decides this either (docs/99 decision 23)."""
 
     kind: str  # "role" | "attribute" | "source_label"
     name: str
@@ -287,10 +297,13 @@ class RowRelation:
 
     Per the docs/19 Grand Rule, `relation_kind` must describe an
     objectively recordable act (e.g. "referral", "contact_recorded"),
-    never a subjective/social classification (e.g. "friend"). Such
-    classifications, when present in source data, belong in a
-    `source_label` field (see RelationField), not in `relation_kind` or
-    in a plain `attribute` field.
+    never a subjective/social classification (e.g. "friend"). This is
+    enforced positively, not by a blacklist: every RowRelationDocument
+    carries a mandatory `canonical_basis` (see RowRelationDocument)
+    stating why its relation_kind is objectively recordable. A
+    classification present in source data but not backed by such a
+    basis belongs in a `source_label` field (see RelationField), not in
+    `relation_kind` or in a plain `attribute` field.
     """
 
     relation_id: str
@@ -333,11 +346,21 @@ class RowRelationDocument:
     """Top-level container for n-ary row-relations. Deliberately a
     separate document type from RelationDocument (not a variant field
     bolted onto it), so the existing attribute-table format is completely
-    untouched by this addition."""
+    untouched by this addition.
+
+    `canonical_basis` is mandatory and is the actual, positive gate for
+    calling `relation_kind` Canonical (docs/19 Grand Rule, docs/99
+    decision 23): a short, human-authored statement of why this
+    relation_kind is objectively recordable (e.g. "each row is a
+    timestamped introduction event logged by the referring system - any
+    observer reading the same log reaches the same record"). There is no
+    way to construct this document without supplying one; canonicity is
+    never granted merely because a name avoided a blacklist."""
 
     format: str
     source_document: str
     source_sheet: str
+    canonical_basis: str
     columns: List[ColumnDef]
     relations: List[RowRelation]
 
@@ -345,6 +368,7 @@ class RowRelationDocument:
         return {
             "format": self.format,
             "source": {"document": self.source_document, "sheet": self.source_sheet},
+            "canonical_basis": self.canonical_basis,
             "columns": [c.to_dict() for c in self.columns],
             "relations": [r.to_dict() for r in self.relations],
         }
@@ -355,6 +379,7 @@ class RowRelationDocument:
             format=d["format"],
             source_document=d["source"]["document"],
             source_sheet=d["source"]["sheet"],
+            canonical_basis=d["canonical_basis"],
             columns=[ColumnDef.from_dict(c) for c in d["columns"]],
             relations=[RowRelation.from_dict(r) for r in d["relations"]],
         )

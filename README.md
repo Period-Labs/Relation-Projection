@@ -102,4 +102,4 @@ python3 -m unittest discover -s tests -t . -v
 
 このPoCは名簿(属性表)に限定されません。人物を含まない表(在庫・イベント・設備点検・キー値設定)でも同じパイプラインが無改造で動くこと、および名簿を「人物属性の並び」ではなく「人物・組織間のRelationのProjection」として扱えることを、後方互換の拡張(`ingest-network`/`project-network`)で検証しています。詳細はdocs/18を参照してください。
 
-また、friend・trusted等の主観的な分類は、Canonical Relationとしては保存せず、「入力元がそう分類していた」という事実(source_label)としてのみ保持し、Analysis/Projectionとして扱います(docs/19、`--source-label`オプション、`analyze-pair`コマンド)。
+また、friend・trusted等(その他、activeやsegment-Aのような一見中立的な分類も含む)は、明示的な根拠(`--canonical-basis`、`--attribute`)なしにCanonical Relationとしては昇格させず、既定では「入力元がそう分類していた」という事実(source_label)としてのみ保持します(docs/19)。この分類にもとづく分析(`analyze-pair` / `co_occurrence_analysis`)は**実験的・参考実装**であり、Canonical modelとは独立しています。名簿PoCの中心的な検証対象はあくまでCSV↔Relationの往復可逆性(docs/07, docs/14)であり、この分析機能ではありません。

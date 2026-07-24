@@ -77,20 +77,27 @@ Hub / Chain / Network
 - `tests/fixtures/contact_network.csv`: 複数sphere(山田太郎-鈴木花子がwork/community両方)、複数relationship種別(colleague/client/friend)、strength空欄、last_contact_at不明、組織がcontactになるケース(顧客A株式会社、株式会社ABC商事)、1つのcontactが複数のsubjectに接続(鈴木花子が山田太郎・高橋一郎双方のcontact)、同一事実に対する複数source(LinkedIn/名刺交換)を含む。**`sphere`・`relationship`列にはfriend/colleague/family等の主観的分類が含まれるため、ingest時にsource_labelとして宣言する(docs/19)。**
 
 ## CLI使用例
+`--canonical-basis`は必須であり(docs/19、docs/99決定23)、省略時のデフォルトは存在しない。`--attribute`に明示的に列挙した列だけがCanonicalな`attribute`になり、それ以外の列(`relationship`/`sphere`を含む)は既定で`source_label`として保存される。
+
 ```bash
 # 紹介関係CSV -> Relation表現(JSON)
 python3 -m relproj ingest-network tests/fixtures/referral_chain.csv -o /tmp/referral.json \
-    --relation-kind referral --role referrer=referrer --role referred=referred
+    --relation-kind referral \
+    --canonical-basis "各行は紹介という行為の記録であり、誰が確認しても同じ行を再現できる" \
+    --role referrer=referrer --role referred=referred \
+    --attribute introduced_at --attribute context --attribute referral_type --attribute status
 
 # edge list / Mermaid(全体・中心指定)
 python3 -m relproj project-network /tmp/referral.json --mode edges
 python3 -m relproj project-network /tmp/referral.json --mode mermaid
 python3 -m relproj project-network /tmp/referral.json --mode mermaid --center 鈴木花子
 
-# 接触ネットワークCSV -> Relation表現(JSON)(relationship/sphereはsource_labelとして宣言する。docs/19)
+# 接触ネットワークCSV -> Relation表現(JSON)(relationship/sphereは--attributeに含めず、既定のsource_labelとする。docs/19)
 python3 -m relproj ingest-network tests/fixtures/contact_network.csv -o /tmp/contact.json \
-    --relation-kind contact --role subject=subject --role contact=contact \
-    --source-label relationship --source-label sphere
+    --relation-kind contact \
+    --canonical-basis "各行は営業記録・社内名簿等に残された接触の記録であり、誰が確認しても同じ行を再現できる" \
+    --role subject=subject --role contact=contact \
+    --attribute strength --attribute last_contact_at --attribute context --attribute source
 
 # 中心を変えたhub-centered projection、任意の軸でのgrouped projection
 python3 -m relproj project-network /tmp/contact.json --mode hub --center 鈴木花子

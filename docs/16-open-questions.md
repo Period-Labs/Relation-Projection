@@ -8,11 +8,12 @@
 - **Excel拡張時のsheet概念・セル書式(型情報)の中間表現への統合方法。** `source.sheet`フィールドは既に存在するが、複数シート・セルの数値/日付書式をRelationとしてどう表現するかは未設計。
 
 ## 未決事項(Canonical Relation設計原則の実装から新たに判明したもの、docs/19参照)
-- **境界的な値の`source_label`判定基準(docs/99決定22)。** `referral_type`(professional/personal/business)のように、社会的分類ではないが人による分類ではある値を、`source_label`とすべきか`attribute`のままとすべきかの一般原則がない。現状はbanned listへの文字列一致という粗い基準のみに依存している。
-- **banned listの網羅性。** `NON_CANONICAL_LABEL_TERMS`は例示であり、リストにない主観的表現(例: "頼れる"、"仲が良い")は警告されない。列単位の宣言(`source_label_columns`)を徹底する運用ルールが別途必要。
-- **`co_occurrence_analysis`の高度化。** 現状は2者間の客観的Relationの単純カウントのみ。docs/19が例示する「同じコミュニティ」「興味の近さ」等、複数種の客観的信号を重み付けして組み合わせる分析は未実装。
+- **`canonical_basis`の内容そのものは検証されない。** 空文字列でないことのみを機械的にチェックしており、記述された根拠が実際に説得力を持つか(本当に客観的に観測可能な行為を指しているか)は、常に人間の判断に委ねられている。これを一部でも自動化すべきかは未検討(そもそも自動化になじむ性質の判断か自体が論点)。
+- **`attribute_columns`への昇格が、relation_kind単位でしか行えない。** 現状は1回のingestで1つの`canonical_basis`しか持てず、複数の属性列それぞれに異なる粒度の根拠(列ごとの正当化)を与える必要が生じた場合の設計は未着手。
+- **境界的な値の扱い(docs/99決定22)。** `referral_type`(professional/personal/business)のような値を`attribute_columns`へ昇格させてよいかの一般原則がない。positive rule(決定23)の下でも、「昇格させる根拠として何が十分か」の判断基準自体は依然として人間頼みである。
+- **`co_occurrence_analysis`の高度化。** 現状は2者間の客観的Relationの単純カウントのみ。docs/19が例示する「同じコミュニティ」「興味の近さ」等、複数種の客観的信号を重み付けして組み合わせる分析は未実装。ただしこれは実験的機能であり優先度は高くない。
 - **`source_label`同士の意味的な重複・矛盾の扱い。** 同じペアに"friend"と"colleague"のような複数のsource_labelが記録されている場合、Canonical化しない前提でそのまま両方保存すればよいのか、Analysis側で何らかの整理が必要かは未検討。
-- **`context_grouped_projection`でsource_labelを軸にグルーピングする際の利用者への注意喚起。** `matched_field_kind`で区別は可能にしたが、呼び出し側がその意味(主観的分類を軸にした分析であること)を無視して扱うことを防ぐ仕組みはない。
+- **`context_grouped_projection`でsource_labelを軸にグルーピングする際の利用者への注意喚起。** `matched_field_kind`で区別は可能にしたが、呼び出し側がその意味(Canonical未昇格の分類を軸にした分析であること)を無視して扱うことを防ぐ仕組みはない。
 
 ## 未決事項(RowRelation/ネットワークProjectionの実装から新たに判明したもの、docs/18参照)
 - **3ロール以上のn項Relationのedge化。** `edge_list_projection`は現在ちょうど2ロールのRelationしか扱えない(docs/99決定18、docs/18の自己評価「段階4: 部分的に到達」)。3ロール以上をハイパーエッジとして表現するか、役割ペアの組み合わせへ分解して複数のedgeにするかは、データ構造上の思想的選択であり、既存の議論だけでは決められない。
